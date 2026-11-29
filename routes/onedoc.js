@@ -304,6 +304,14 @@ module.exports = function (Document, opts) {
                 });
                 return;
             }
+            if (!asf.asfstateacl(oldDocACL && oldDocACL.body, req.body, req.user.pmcs)) {
+                res.status(403);
+                res.json({
+                    type: 'err',
+                    msg: 'Not saved. Only the security team can move a record to PUBLIC.'
+                });
+                return;
+            }
             asf.asfhookupsertdoc(req,dorefresh);
             // END ASF
             var d = new Date();
