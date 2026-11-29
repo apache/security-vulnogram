@@ -343,47 +343,6 @@ var self = module.exports = {
         return Boolean(String(before || '').trim()) && !String(after || '').trim();
     },
 
-    recordstate: function (body) {
-        if (!body) {
-            return undefined;
-        }
-        if (body.CNA_private && body.CNA_private.state) {
-            return body.CNA_private.state;
-        }
-        if (body.CVE_data_meta && body.CVE_data_meta.STATE) {
-            return body.CVE_data_meta.STATE;
-        }
-        return undefined;
-    },
-
-    readycontent: function (body) {
-        if (!body) {
-            return undefined;
-        }
-        if (body.containers && body.containers.cna) {
-            const cna = JSON.parse(JSON.stringify(body.containers.cna));
-            delete cna.references;
-            return {
-                state: body.CNA_private && body.CNA_private.state,
-                cna: cna
-            };
-        }
-        const cve4 = JSON.parse(JSON.stringify(body));
-        delete cve4.references;
-        delete cve4.CNA_private;
-        return cve4;
-    },
-
-    asfreadyeditacl: function (oldBody, newBody, yourpmcs) {
-        if (!oldBody || self.recordstate(oldBody) !== 'READY') {
-            return true;
-        }
-        if (yourpmcs.includes(conf.admingroupname)) {
-            return true;
-        }
-        return isDeepStrictEqual(self.readycontent(oldBody), self.readycontent(newBody));
-    },
-
     // When a CVE record is changed this hook is called
     
     asfhookupsertdoc: function(req,dorefresh) {
@@ -555,5 +514,34 @@ var self = module.exports = {
             console.log(error);
             cb(listname);
         }    
+    },
+
+    readycontent: function (body) {
+        if (!body) {
+            return undefined;
+        }
+        if (body.containers && body.containers.cna) {
+            const cna = JSON.parse(JSON.stringify(body.containers.cna));
+            delete cna.references;
+            return {
+                state: body.CNA_private && body.CNA_private.state,
+                cna: cna
+            };
+        }
+        const cve4 = JSON.parse(JSON.stringify(body));
+        delete cve4.references;
+        delete cve4.CNA_private;
+        return cve4;
+    },
+
+    asfreadyeditacl: function (oldBody, newBody, yourpmcs) {
+        const before = oldBody && (
+            (oldBody.CNA_private && oldBody.CNA_private.state) ||
+            (oldBody.CVE_data_meta && oldBody.CVE_data_meta.STATE)
+        );
+        if (before !== 'READY' || yourpmcs.includes(conf.admingroupname)) {
+            return true;
+        }
+        return isDeepStrictEqual(self.readycontent(oldBody), self.readycontent(newBody));
     }
 }
