@@ -12,6 +12,7 @@
 const { v4: uuidv4 } = require('uuid');
 const request = require('request');
 const express = require('express');
+const { isDeepStrictEqual } = require('node:util');
 const conf = require('../config/conf');
 const email = require('../customRoutes/email.js');
 const docModel = require('../models/doc');
@@ -340,6 +341,47 @@ var self = module.exports = {
         const before = oldBody && oldBody.CNA_private && oldBody.CNA_private.owner;
         const after = newBody && newBody.CNA_private && newBody.CNA_private.owner;
         return Boolean(String(before || '').trim()) && !String(after || '').trim();
+    },
+
+    recordstate: function (body) {
+        if (!body) {
+            return undefined;
+        }
+        if (body.CNA_private && body.CNA_private.state) {
+            return body.CNA_private.state;
+        }
+        if (body.CVE_data_meta && body.CVE_data_meta.STATE) {
+            return body.CVE_data_meta.STATE;
+        }
+        return undefined;
+    },
+
+    readycontent: function (body) {
+        if (!body) {
+            return undefined;
+        }
+        if (body.containers && body.containers.cna) {
+            const cna = JSON.parse(JSON.stringify(body.containers.cna));
+            delete cna.references;
+            return {
+                state: body.CNA_private && body.CNA_private.state,
+                cna: cna
+            };
+        }
+        const cve4 = JSON.parse(JSON.stringify(body));
+        delete cve4.references;
+        delete cve4.CNA_private;
+        return cve4;
+    },
+
+    asfreadyeditacl: function (oldBody, newBody, yourpmcs) {
+        if (!oldBody || self.recordstate(oldBody) !== 'READY') {
+            return true;
+        }
+        if (yourpmcs.includes(conf.admingroupname)) {
+            return true;
+        }
+        return isDeepStrictEqual(self.readycontent(oldBody), self.readycontent(newBody));
     },
 
     // When a CVE record is changed this hook is called
