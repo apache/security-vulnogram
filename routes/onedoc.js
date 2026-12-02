@@ -304,6 +304,14 @@ module.exports = function (Document, opts) {
                 });
                 return;
             }
+            if (!asf.asfreadyeditacl(oldDocACL && oldDocACL.body, req.body, req.user.pmcs)) {
+                res.status(403);
+                res.json({
+                    type: 'err',
+                    msg: 'Not saved. This record is READY: only the security team can change it, apart from its references.'
+                });
+                return;
+            }
             asf.asfhookupsertdoc(req,dorefresh);
             // END ASF
             var d = new Date();
