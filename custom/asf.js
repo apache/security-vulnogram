@@ -342,6 +342,25 @@ var self = module.exports = {
         return Boolean(String(before || '').trim()) && !String(after || '').trim();
     },
 
+    recordstate: function (body) {
+        if (!body) {
+            return undefined;
+        }
+        if (body.CNA_private && body.CNA_private.state) {
+            return body.CNA_private.state;
+        }
+        if (body.CVE_data_meta && body.CVE_data_meta.STATE) {
+            return body.CVE_data_meta.STATE;
+        }
+        return undefined;
+    },
+
+    asfstateacl: function (oldBody, newBody, yourpmcs) {
+        const before = self.recordstate(oldBody);
+        const after = self.recordstate(newBody);
+        return after !== 'PUBLIC' || before === 'PUBLIC' || yourpmcs.includes(conf.admingroupname);
+    },
+
     // When a CVE record is changed this hook is called
     
     asfhookupsertdoc: function(req,dorefresh) {
