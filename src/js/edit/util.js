@@ -47,6 +47,12 @@ jsonView: function(obj) {
         return obj;
     };
 },
+keepPrivateMetadata: function (imported, current) {
+    if (imported && current && current.CNA_private && !imported.CNA_private) {
+        imported.CNA_private = cloneJSON(current.CNA_private);
+    }
+    return imported;
+},
 reduceJSON: function (cve) {
     //todo: this is to create a duplcate object
     // needs cleaner implementation

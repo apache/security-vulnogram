@@ -155,7 +155,8 @@ function loadFile(event, elem) {
         var reader = new FileReader();
         reader.readAsText(file, "UTF-8");
         reader.onload = function (evt) {
-            loadJSON(JSON.parse(evt.target.result), null, "Imported file");
+            var current = docEditor ? docEditor.getValue() : null;
+            loadJSON(textUtil.keepPrivateMetadata(JSON.parse(evt.target.result), current), null, "Imported file");
         };
         reader.onerror = function (evt) {
             showAlert("Error reading file");
