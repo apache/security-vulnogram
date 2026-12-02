@@ -170,3 +170,13 @@ const identifier = textUtil.reduceJSON({
   containers: { cna: { title: 'Connection leak in ApacheHttpClient.execute()', affected: [{ product: 'Apache Example' }] } }
 })
 assert(identifier.containers.cna.title === 'Apache Example: Connection leak in ApacheHttpClient.execute()')
+
+const current = { CNA_private: { owner: 'tomcat', state: 'READY', userslist: 'users@tomcat.apache.org' } }
+const imported = textUtil.keepPrivateMetadata({ cveMetadata: { cveId: 'CVE-2026-0001' } }, current)
+assert.deepEqual(imported.CNA_private, current.CNA_private)
+assert(imported.CNA_private !== current.CNA_private)
+
+const own = { CNA_private: { owner: 'httpd' } }
+assert.equal(textUtil.keepPrivateMetadata(own, current).CNA_private.owner, 'httpd')
+
+assert.equal(textUtil.keepPrivateMetadata({}, null).CNA_private, undefined)
