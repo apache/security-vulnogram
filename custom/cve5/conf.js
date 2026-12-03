@@ -212,9 +212,6 @@ module.exports = {
                             },
                             "source": {
                                 title: "ASF-specific details",
-                                "options": {
-                                    "infoText": "Optional ASF project details. Defects takes project bug or issue IDs (for example TOMCAT-522). Advisory takes a project advisory ID (for example TOMCAT-2019-12). Neither is sent to CVE.org."
-                                },
                                 "properties": {
 		                    "defect": {
                                         "description": "Project bug or issue IDs, for example TOMCAT-522. Optional, and not included in the CVE record or sent to CVE.org.",
