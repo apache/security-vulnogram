@@ -38,6 +38,68 @@ block append loadEditor
         |   //mainTabGroup.focus(4);
         | }
 
+    script
+        | function updateDiscouragedCweHints() {
+        |   var value;
+        |   try {
+        |     value = docEditor.getValue();
+        |   } catch (e) {
+        |     return;
+        |   }
+        |   var problemTypes = value && value.containers && value.containers.cna && value.containers.cna.problemTypes;
+        |   if (!Array.isArray(problemTypes)) {
+        |     return;
+        |   }
+        |   problemTypes.forEach(function (problemType, problemTypeIndex) {
+        |     if (!problemType || !Array.isArray(problemType.descriptions)) {
+        |       return;
+        |     }
+        |     problemType.descriptions.forEach(function (description, descriptionIndex) {
+        |       var path = 'root.containers.cna.problemTypes.' + problemTypeIndex + '.descriptions.' + descriptionIndex + '.description';
+        |       var editor = docEditor.getEditor(path);
+        |       if (!editor || !editor.container) {
+        |         return;
+        |       }
+        |       var hint = editor.container.querySelector('.cwe-hint');
+        |       var raw = description && (description.cweId || (String(description.description || '').match(/CWE-[1-9][0-9]*/i) || [])[0]);
+        |       if (!raw || !isDiscouragedCwe(raw)) {
+        |         if (hint) {
+        |           hint.remove();
+        |         }
+        |         return;
+        |       }
+        |       if (!hint) {
+        |         hint = document.createElement('div');
+        |         hint.className = 'cwe-hint';
+        |         editor.container.appendChild(hint);
+        |       }
+        |       hint.textContent = '';
+        |       var cweId = String(raw).toUpperCase();
+        |       var number = cweId.match(/\d+/)[0];
+        |       hint.appendChild(document.createTextNode(cweId + ' is discouraged; prefer a more specific CWE if one fits. '));
+        |       var link = document.createElement('a');
+        |       link.href = 'https://cwe.mitre.org/data/definitions/' + number + '.html';
+        |       link.target = '_blank';
+        |       link.rel = 'noopener';
+        |       link.textContent = 'See the CWE entry.';
+        |       hint.appendChild(link);
+        |     });
+        |   });
+        | }
+        | var cweHintAttempts = 0;
+        | var cweHintTimer = setInterval(function () {
+        |   if (typeof docEditor === 'undefined' || !docEditor) {
+        |     if (++cweHintAttempts > 100) {
+        |       clearInterval(cweHintTimer);
+        |     }
+        |     return;
+        |   }
+        |   clearInterval(cweHintTimer);
+        |   docEditor.on('ready', updateDiscouragedCweHints);
+        |   docEditor.on('change', updateDiscouragedCweHints);
+        |   updateDiscouragedCweHints();
+        | }, 50);
+
 block prepend loadEditor
     script
         include asfpreload.js        
