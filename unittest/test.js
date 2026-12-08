@@ -170,3 +170,13 @@ const identifier = textUtil.reduceJSON({
   containers: { cna: { title: 'Connection leak in ApacheHttpClient.execute()', affected: [{ product: 'Apache Example' }] } }
 })
 assert(identifier.containers.cna.title === 'Apache Example: Connection leak in ApacheHttpClient.execute()')
+
+// Realtime accepts the user from either passport or the ASF session, so the
+// editor does not stay offline behind the custom login.
+const realtime = require('../lib/realtime.js')
+assert.equal(realtime.getSessionUser({ user: { username: 'passport' } }).username, 'passport')
+assert.equal(realtime.getSessionUser({ session: { user: { username: 'asf' } } }).username, 'asf')
+assert.equal(realtime.getSessionUser({ user: { username: 'passport' }, session: { user: { username: 'asf' } } }).username, 'passport')
+assert.equal(realtime.getSessionUser({ session: { user: {} } }), null)
+assert.equal(realtime.getSessionUser({}), null)
+assert.equal(realtime.getSessionUser(null), null)
