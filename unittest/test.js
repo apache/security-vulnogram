@@ -98,6 +98,15 @@ assert(legacy(undefined) === null)
 assert(purl.parsePurl('pkg:maven/g/a') !== null,
   'purl parsing must work in plain Node, with no browser globals set')
 
+// The CWE list keeps broad entries such as CWE-20, so the editor marks the
+// discouraged ones instead of dropping them.
+assert.equal(purl.isDiscouragedCwe('CWE-20'), true)
+assert.equal(purl.isDiscouragedCwe('cwe-20'), true)
+assert.equal(purl.isDiscouragedCwe('CWE-1426'), true)
+assert.equal(purl.isDiscouragedCwe('CWE-79'), false)
+assert.equal(purl.isDiscouragedCwe('CWE-20 Improper Input Validation'), false)
+assert.equal(purl.isDiscouragedCwe(undefined), false)
+
 // reduceJSON derives the legacy identifiers when the record is serialised.
 // It is the only place they are produced: the CVE-JSON tab and
 // customRoutes/publishcve.js both go through it.

@@ -153,9 +153,23 @@ function isGitboxRepo(repo) {
         /^\/repos\/asf\/[^\/]+\.git$/.test(url.pathname);
 }
 
+// CWE entries marked Discouraged in CWE 5.0.
+const discouragedCweIds = new Set([
+    20, 74, 75, 114, 118, 119, 138, 200, 234, 263, 269, 274, 284, 285, 287,
+    300, 311, 330, 345, 372, 400, 435, 610, 657, 662, 664, 665, 666, 668,
+    680, 682, 690, 691, 692, 693, 697, 703, 707, 710, 755, 786, 788, 834,
+    1426
+]);
+
+function isDiscouragedCwe(cweId) {
+    const match = String(cweId == null ? '' : cweId).trim().match(/^CWE-(\d+)$/i);
+    return !!match && discouragedCweIds.has(Number(match[1]));
+}
+
 if (typeof exports !== 'undefined') {
     exports.getProductListNoVendor = getProductListNoVendor;
     exports.isGitboxRepo = isGitboxRepo;
+    exports.isDiscouragedCwe = isDiscouragedCwe;
     exports.titleNamesProduct = titleNamesProduct;
     exports.parsePurl = parsePurl;
     exports.purlToLegacyIdentifiers = purlToLegacyIdentifiers;

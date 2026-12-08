@@ -10,3 +10,12 @@
 	white-space: normal;
 	overflow-wrap: anywhere;
 }
+
+/* Marked next to a problem type that uses a CWE MITRE discourages. */
+.cwe-hint {
+	border-left: 3px solid var(--sev-high);
+	padding-left: 0.5rem;
+	margin-top: 0.2rem;
+	font-size: smaller;
+	color: var(--txt);
+}
