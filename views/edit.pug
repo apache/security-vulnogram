@@ -58,6 +58,8 @@ block scripts
                 | var errorFilter = !{opts.errorFilter.toString()};
     if !min
         script var csrfToken = "#{csrfToken}";
+        //- The portal login form defaults to the environment in CVE_API_URL.
+        script var confPortalType = "#{conf.cveapiportaltype || 'production'}";
         if opts && opts.conf && !opts.conf.readonly
             - var compileScript = pugLib.compileFileClient('views/subcontent.pug', {name: "subdocRender",basedir: 'views',compileDebug: false,inlineRuntimeFunctions: true})
             script !{compileScript}
