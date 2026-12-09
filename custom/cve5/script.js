@@ -153,10 +153,47 @@ function isGitboxRepo(repo) {
         /^\/repos\/asf\/[^\/]+\.git$/.test(url.pathname);
 }
 
+// The lists.apache.org thread for a sent announcement, usable as a vendor advisory reference.
+// The message id includes angle brackets; ponymail expects them percent-encoded, with the @ kept.
+function vendorAdvisoryThreadUrl(messageId) {
+    if (!messageId || messageId.charAt(0) !== '<' || messageId.indexOf('@') === -1) {
+        return '';
+    }
+    return 'https://lists.apache.org/thread/' + encodeURIComponent(messageId).replace(/%40/g, '@');
+}
+
+// Add the announcement thread as a vendor advisory reference,
+// unless the record already carries one.
+function addVendorAdvisoryReference(cve, url) {
+    if (!url) {
+        return false;
+    }
+    const cna = cve && cve.containers && cve.containers.cna;
+    if (!cna) {
+        return false;
+    }
+    if (!Array.isArray(cna.references)) {
+        cna.references = [];
+    }
+    const present = cna.references.some(function (reference) {
+        return reference && Array.isArray(reference.tags) && reference.tags.includes('vendor-advisory');
+    });
+    if (present) {
+        return false;
+    }
+    cna.references.push({
+        url: url,
+        tags: ['vendor-advisory']
+    });
+    return true;
+}
+
 if (typeof exports !== 'undefined') {
     exports.getProductListNoVendor = getProductListNoVendor;
     exports.isGitboxRepo = isGitboxRepo;
     exports.titleNamesProduct = titleNamesProduct;
     exports.parsePurl = parsePurl;
     exports.purlToLegacyIdentifiers = purlToLegacyIdentifiers;
+    exports.vendorAdvisoryThreadUrl = vendorAdvisoryThreadUrl;
+    exports.addVendorAdvisoryReference = addVendorAdvisoryReference;
 }

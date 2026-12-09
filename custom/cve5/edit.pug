@@ -221,6 +221,39 @@ block prepend loadEditor
         |   }
         | }        
 
+    script
+        | var sendEmails = async function(form) {
+        |     var j = mainTabGroup.getValue();
+        |     j.CNA_private.emailed = "yes";
+        |     save(undefined, async function() {
+        |         var data = {};
+        |         try {
+        |             var response = await fetch(form.action, {
+        |                 method: 'POST',
+        |                 credentials: 'include',
+        |                 headers: {'Accept': 'application/json'},
+        |                 body: new URLSearchParams(new FormData(form))
+        |             });
+        |             data = await response.json();
+        |         } catch (error) {
+        |             infoMsg.textContent = "Emails sent, but the reference could not be added.";
+        |             return;
+        |         }
+        |         if (!data.thread) {
+        |             infoMsg.textContent = "Emails sent.";
+        |             return;
+        |         }
+        |         var doc = mainTabGroup.getValue();
+        |         if (addVendorAdvisoryReference(doc, data.thread)) {
+        |             docEditor.setValue(doc);
+        |             save();
+        |             infoMsg.textContent = "Emails sent. Added the announcement thread as a vendor advisory reference.";
+        |         } else {
+        |             infoMsg.textContent = "Emails sent.";
+        |         }
+        |     });
+        | };
+
 
         | <!--        input.tab(name='tabs', type='radio', id='advisoryTab', value="7") -->
         | <!--        label.lbl(for='advisoryTab') Advisory -->
@@ -262,7 +295,7 @@ block customtabs
                input(type='hidden',name='emailreplyto',id='emailreplyto')
                input(type='hidden',name='emailto1',id='emailto1')
                input(type='hidden',name='emailto2',id='emailto2')               
-               button.btn.sfe(disabled='true', type='button', value='Email', id='emailbutton', onclick='var j=mainTabGroup.getValue(); j.CNA_private.emailed="yes";save(undefined, function(){form.submit();});') Send these Emails
+               button.btn.sfe(disabled='true', type='button', value='Email', id='emailbutton', onclick='sendEmails(this.form);') Send these Emails
                div#emailbuttonnote               
 
 block append customtabs
@@ -281,7 +314,7 @@ block append customtabs
              p=""
              li!= "Once you go public set the state to 'READY'.  Use the 'OSS/ASF Emails' tab for the emails you should send to oss-security and to Apache lists.  Also update your security page if you have one."
              p=""
-             li!= "Fill in a 'reference' with tag 'vendor advisory' with the URL to your public post about this issue.  ASF Security will be notified and will submit to the CVE project and will set the state to 'PUBLIC'."
+             li!= "Sending the emails with the button below adds a 'vendor advisory' reference pointing at the announcement thread. If you send the emails yourself, add that reference by hand.  ASF Security will be notified and will submit to the CVE project and will set the state to 'PUBLIC'."
          p=""
          p!= "For further help contact <a href='mailto:security@apache.org' target='_blank'>security@apache.org</a>."
 
