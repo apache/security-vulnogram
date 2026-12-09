@@ -58,6 +58,8 @@ block scripts
                 | var errorFilter = !{opts.errorFilter.toString()};
     if !min
         script var csrfToken = "#{csrfToken}";
+        //- The product entry validator reads this global.
+        script var requirePackageURL = #{conf.requirepackageurl === true};
         if opts && opts.conf && !opts.conf.readonly
             - var compileScript = pugLib.compileFileClient('views/subcontent.pug', {name: "subdocRender",basedir: 'views',compileDebug: false,inlineRuntimeFunctions: true})
             script !{compileScript}

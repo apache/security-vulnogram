@@ -165,6 +165,18 @@ assert(repoErrors('https://gitbox.apache.org/repos/asf/commons-lang').length ===
 assert(repoErrors('https://gitbox.apache.org/repos/asf/.git').length === 1)
 assert(repoErrors('not a url').length === 1)
 
+// The Package URL can be required per deployment. Off by default.
+global.requirePackageURL = false
+assert.deepEqual(productValidator({ id: 'pE' }, {}, 'root.containers.cna.affected.0')
+    .filter(e => e.message === 'Package URL is required'), [])
+global.requirePackageURL = true
+assert(productValidator({ id: 'pE' }, {}, 'root.containers.cna.affected.0')
+    .some(e => e.path === 'root.containers.cna.affected.0.packageURL' &&
+        e.message === 'Package URL is required'))
+assert.deepEqual(productValidator({ id: 'pE' }, { packageURL: 'pkg:generic/openssl' }, 'root.containers.cna.affected.0')
+    .filter(e => e.message === 'Package URL is required'), [])
+global.requirePackageURL = false
+
 const cve5Schema = require('../models/set')('cve5').schema
 assert.equal(cve5Schema.properties.containers.properties.cna.properties.problemTypes.minItems, 1,
     'editor problemTypes must keep one row')

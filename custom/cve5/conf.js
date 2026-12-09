@@ -500,6 +500,16 @@ module.exports = {
         conf.validators,
         function (schema, value, path) {
             var errors = [];
+            // A product entry: the Package URL can be required per deployment.
+            // requirePackageURL is a global from views/edit.pug.
+            if (schema && schema.id == 'pE' && typeof requirePackageURL !== 'undefined' &&
+                requirePackageURL && value && !value.packageURL) {
+                errors.push({
+                    path: path + '.packageURL',
+                    property: 'format',
+                    message: 'Package URL is required'
+                });
+            }
             // A product entry: check the Package URL against the legacy
             // identifiers derived from it. purlToLegacyIdentifiers and parsePurl
             // are globals from custom/cve5/script.js.
