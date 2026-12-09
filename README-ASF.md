@@ -66,9 +66,9 @@ runs in development mode:
 
 | | `NODE_ENV=production` | Unset or anything else |
 |---|---|---|
-| CVE allocation | Real IDs from CVE Services (`CVE_API_URL`, `CVE_API_USER`, `CVE_API_KEY`) | Fake `CVE-2000-…` IDs; CVE Services is not contacted |
+| CVE allocation | Real IDs from the CVE Services environment in `CVE_API_URL` (`CVE_API_USER`, `CVE_API_KEY`) | Fake `CVE-2000-…` IDs; CVE Services is not contacted |
 | Publishing to cve.org | Pushed | Skipped |
-| Notification email | Sent | Logged, not sent |
+| Notification email | Sent unless `VULNOGRAM_SEND_EMAIL=false` | Logged, not sent |
 | `Strict-Transport-Security` header | Sent | Not sent |
 
 The startup log shows which mode is active with a **PRODUCTION MODE** or
@@ -76,9 +76,13 @@ The startup log shows which mode is active with a **PRODUCTION MODE** or
 
 The live instance must set `NODE_ENV=production`;
 [`pipservice-vulnogram.service`](pipservice-vulnogram.service) does.
-The test instance runs in development mode:
-[`pipservice-vulnogram-test.service`](pipservice-vulnogram-test.service)
-sets `NODE_ENV=development`.
+The test instance also runs in production mode, but against the CVE Services
+test environment: [`pipservice-vulnogram-test.service`](pipservice-vulnogram-test.service)
+sets `CVE_API_URL=https://cveawg-test.mitre.org/api` and
+`VULNOGRAM_SEND_EMAIL=false`, so test CVEs are allocated and published but no
+notification email is sent. Its `CVE_API_ORG`, `CVE_API_USER` and
+`CVE_API_KEY` must be the test environment credentials, which are separate
+from the production ones, in `/opt/vulnogram-test/.env`.
 
 ## API tokens for tools
 

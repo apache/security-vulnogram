@@ -6,12 +6,16 @@ var package = require("../package.json");
 // emails, opt in explicitly with `NODE_ENV=production`.
 // Anything else (including unset) is treated as non-production.
 const prod = process.env.NODE_ENV === "production";
+// Email can be disabled separately, so the test instance can use the real
+// CVE Services test API in production mode without sending notification mail.
+const sendemails = prod && process.env.VULNOGRAM_SEND_EMAIL !== "false";
 if (prod) {
     console.log("");
     console.log("PRODUCTION MODE");
     console.log("");
-    console.log("Running in 'production' mode, this will send email");
-    console.log("and allocate real CVEs. For testing, use NODE_ENV=development");
+    console.log("Running in 'production' mode, this will allocate real CVEs" +
+        (sendemails ? " and send email." : "; notification email is disabled."));
+    console.log("For testing without external calls, use NODE_ENV=development");
     console.log("");
 } else {
     console.log("");
@@ -25,6 +29,16 @@ if (prod) {
 const cveapiurl = prod
     ? process.env.CVE_API_URL || "https://cveawg.mitre.org/api"
     : "http://localhost:3555";
+
+// The portal login form defaults to the environment the server talks to.
+// Values match the options in default/cve5/cvelist.pug.
+const cveapiportaltypes = {
+    "https://cveawg.mitre.org/api": "production",
+    "https://cveawg-test.mitre.org/api": "test",
+    "https://cveawg-adp-test.mitre.org/api": "adp-test",
+    "http://127.0.0.1:3000/api": "local"
+};
+const cveapiportaltype = prod ? (cveapiportaltypes[cveapiurl] || "production") : "production";
 
 // Built from env so secrets stay out of the repo. See example.env.
 const cveapiheaders = {
@@ -73,6 +87,8 @@ module.exports = {
     cveapiurl: cveapiurl,
     cveapishortname: "apache",
     cveapiliveservice: prod,
+    cveapiportaltype: cveapiportaltype,
+    sendemails: sendemails,
     // which PMC is admin group?
     admingroupname: "security",
     // which PMC have a security@ address?

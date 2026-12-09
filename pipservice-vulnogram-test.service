@@ -4,7 +4,12 @@ Description=ASF Vulnogram instance for the CVE process
 [Service]
 Type=simple
 Environment=HOME=/opt/vulnogram-test
-Environment=NODE_ENV=development
+Environment=NODE_ENV=production
+# Use the CVE Services test environment. Its CNA credentials come from
+# /opt/vulnogram-test/.env and are separate from the production credentials.
+Environment=CVE_API_URL=https://cveawg-test.mitre.org/api
+# Allocation and publishing are live, but notification email stays off.
+Environment=VULNOGRAM_SEND_EMAIL=false
 WorkingDirectory=/opt/vulnogram-test
 ExecStart=/usr/bin/node app.js
 Restart=always

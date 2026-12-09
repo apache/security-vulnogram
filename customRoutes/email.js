@@ -16,12 +16,12 @@ module.exports = {
 	if (!mailinfo.to) {
 	    mailinfo.to = "ASF Security <security@apache.org>";
 	}	
-	if (conf.cveapiliveservice) {
+	if (conf.sendemails) {
 		let info = await transporter.sendMail(mailinfo);
 		return info.messageId;
 	} else {
 		console.log(mailinfo.text)
-		return "(not live, no message id)"
+		return "(email disabled, no message id)"
 	}
     }
 }

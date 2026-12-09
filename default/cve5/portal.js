@@ -1,10 +1,20 @@
 //CVE Services Client and Portal GUI 
 
 var csClient = undefined;
-var defaultPortalUrl = 'https://cveawg.mitre.org/api';
+var portalUrls = {
+    production: 'https://cveawg.mitre.org/api',
+    test: 'https://cveawg-test.mitre.org/api',
+    'adp-test': 'https://cveawg-adp-test.mitre.org/api',
+    local: 'http://127.0.0.1:3000/api'
+};
+// Set by views/edit.pug from CVE_API_URL, so the test instance starts on the
+// test portal instead of production.
+var defaultPortalType = (typeof confPortalType !== 'undefined' && portalUrls[confPortalType])
+    ? confPortalType : 'production';
+var defaultPortalUrl = portalUrls[defaultPortalType];
 
 var csCache = {
-    portalType: 'production',
+    portalType: defaultPortalType,
     url: defaultPortalUrl,
     org: null,
     user: null,
@@ -276,7 +286,7 @@ function getStoredPortalSettings() {
     let portalType = window.localStorage.getItem('portalType');
     let portalUrl = window.localStorage.getItem('portalUrl');
     if (!portalType || !portalUrl) {
-        portalType = 'production';
+        portalType = defaultPortalType;
         portalUrl = defaultPortalUrl;
     }
     return {
@@ -1035,7 +1045,7 @@ async function cveLoad(cveId) {
                     res = cveFixForVulnogram(res);
                 }
                 var edOpts = (res.cveMetadata.state == 'REJECTED') ? rejectEditorOption : publicEditorOption;
-                var portalType = (csCache && csCache.portalType) ? csCache.portalType : 'production';
+                var portalType = (csCache && csCache.portalType) ? csCache.portalType : defaultPortalType;
                 cveLoadIntoEditor(res, cveId, "Loaded " + cveId + " from CVE Services (" + portalType + ")", edOpts);
                 return res;
             }
