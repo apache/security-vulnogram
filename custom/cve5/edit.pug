@@ -50,6 +50,7 @@ block prepend loadEditor
         | loadEditorWithProducts();
 
     script
+        | var securityTeamEmails = #{conf.securityteamemails === true};
         | var tabs = document.getElementsByName("tabs");
         | for (var i = 0; i < tabs.length; i++) {
         |   var t = tabs[i];
@@ -205,6 +206,9 @@ block prepend loadEditor
         |         if (j.CNA_private.emailed) {
         |             document.getElementById("emailbutton").disabled= true
         |             document.getElementById("emailbuttonnote").innerHTML = "You have already sent the emails"
+        |         } else if (securityTeamEmails && !userPMCS.split(',').includes('security')) {
+        |             document.getElementById("emailbutton").disabled= true
+        |             document.getElementById("emailbuttonnote").innerHTML = "The security team will send these emails."
         |         } else if (j.CNA_private.state == "READY" || j.CNA_private.state == "PUBLIC") {
         |             if(docEditor.validation_results && docEditor.validation_results.length > 0) {
         |                document.getElementById("emailbutton").disabled= true        

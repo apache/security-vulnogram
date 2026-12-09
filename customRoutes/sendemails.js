@@ -9,7 +9,18 @@ const email = require('./email.js');
 
 var csrfProtection = csurf();
 
+// When the deployment reserves announcements for the security team, a PMC
+// member cannot send them even if the form is submitted directly.
+function canSendEmails(user) {
+    return !conf.securityteamemails ||
+        !!(user && Array.isArray(user.pmcs) && user.pmcs.includes(conf.admingroupname));
+}
+
 protected.post('/', csrfProtection, async function(req,res) {
+    if (!canSendEmails(req.user)) {
+        res.status(403);
+        return res.send('Only the security team can send these emails.');
+    }
     var to1 = req.body.emailto1;
     var to2 = req.body.emailto2;
     if (conf.cveapiliveservice) {
@@ -25,5 +36,6 @@ protected.post('/', csrfProtection, async function(req,res) {
 });
 
 module.exports = {
-    protected: protected
+    protected: protected,
+    canSendEmails: canSendEmails
 };
