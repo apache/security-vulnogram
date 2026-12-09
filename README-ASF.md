@@ -80,6 +80,12 @@ The test instance runs in development mode:
 [`pipservice-vulnogram-test.service`](pipservice-vulnogram-test.service)
 sets `NODE_ENV=development`.
 
+By default the PMC sends the OSS/ASF notification emails from the record.
+Set `VULNOGRAM_SECURITY_TEAM_EMAILS=true` to reserve sending for the security
+team, so a project leaves the record in READY for review before announcement.
+PMC members then see that the security team will send the emails, and the send
+endpoint rejects them.
+
 ## API tokens for tools
 
 Tools authenticate with an `Authorization: Bearer <token>` header.
