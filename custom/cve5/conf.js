@@ -212,6 +212,12 @@ module.exports = {
                             },
                             "source": {
                                 title: "ASF-specific details",
+                                // Rarely needed, so keep the section collapsed
+                                // instead of dropping the fields.
+                                "options": {
+                                    "disable_collapse": false,
+                                    "collapsed": true
+                                },
                                 "properties": {
 		                    "defect": {
                                         "options": {
