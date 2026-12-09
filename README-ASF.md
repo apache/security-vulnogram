@@ -80,6 +80,10 @@ The test instance runs in development mode:
 [`pipservice-vulnogram-test.service`](pipservice-vulnogram-test.service)
 sets `NODE_ENV=development`.
 
+Set `VULNOGRAM_REQUIRE_PACKAGE_URL=true` to make a Package URL required on
+every affected product entry. It is off by default; prefer the
+ecosystem-specific identifier when the project publishes one.
+
 ## API tokens for tools
 
 Tools authenticate with an `Authorization: Bearer <token>` header.

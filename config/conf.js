@@ -75,6 +75,9 @@ module.exports = {
     cveapiliveservice: prod,
     // which PMC is admin group?
     admingroupname: "security",
+    // Require a Package URL on every product entry. Off by default until
+    // projects have adopted the release catalog identifiers.
+    requirepackageurl: process.env.VULNOGRAM_REQUIRE_PACKAGE_URL === "true",
     // which PMC have a security@ address?
     pmcswithsecurityemails: ["airflow","ambari","commons","couchdb","dolphinscheduler","dubbo","fineract","geronimo","guacamole","hadoop","hive","httpd","hugegraph","iceberg","ignite","jackrabbit","kafka","kyuubi","libcloud","logging","lucene","metron","milagro","nifi","nuttx","ofbiz","openmeetings","openoffice","ozone","sentry","shiro","singa","sling","solr","sourcelume","spamassassin","struts","subversion","superset","tomcat","trafficcontrol","trafficserver","trafodion","zeppelin","zookeeper"],
     // which PMC are allowed to live allocate a CNA name from CVE Project
