@@ -289,6 +289,8 @@ var self = module.exports = {
         app.use('/sendemails', ensureAuthenticated, semail.protected);
         let markemailed = require('../customRoutes/markemailed');
         app.use('/markemailed', ensureAuthenticated, markemailed.protected);
+        let bulkemail = require('../customRoutes/bulkemail');
+        app.use('/bulkemail', ensureAuthenticated, bulkemail.protected);
         app.get('/users/token', ensureAuthenticated, token);
         app.get('/users/token/authorize', ensureAuthenticated, tokenauthorize.authorizeForm);
         app.post('/users/token/authorize', ensureAuthenticated, tokenauthorize.authorizeDecision);
