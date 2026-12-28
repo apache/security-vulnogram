@@ -74,4 +74,26 @@ assert.equal(two.asf.replyTo, '')
     assert.equal(two.listsDiffer, false)
 }
 
-console.log('cveemail: all tests passed')
+// markEmailed posts the IDs with the CSRF token and reports the answer.
+async function markEmailedTests () {
+    const calls = []
+    global.csrfToken = 'tok'
+    global.fetch = async (url, opts) => {
+        calls.push({ url, opts })
+        return { ok: false, status: 409, json: async () => ({ results: [{ id: 'CVE-2000-0001', reason: 'already emailed' }] }) }
+    }
+    const r = await s.markEmailed(['CVE-2000-0001'])
+    assert.equal(calls[0].url, '/markemailed')
+    assert.equal(calls[0].opts.method, 'POST')
+    assert.equal(calls[0].opts.headers['CSRF-Token'], 'tok')
+    assert.deepEqual(JSON.parse(calls[0].opts.body), { ids: ['CVE-2000-0001'] })
+    assert.deepEqual(r, { ok: false, status: 409, json: { results: [{ id: 'CVE-2000-0001', reason: 'already emailed' }] } })
+    global.fetch = async () => { throw new Error('offline') }
+    const e = await s.markEmailed(['CVE-2000-0001'])
+    assert.equal(e.ok, false)
+    assert.equal(e.status, 0)
+    assert.equal(e.json.message, 'offline')
+}
+
+markEmailedTests().then(() => console.log('cveemail: all tests passed'),
+    (e) => { console.error(e); process.exit(1) })

@@ -425,7 +425,30 @@ async function loadEmailLists(pmc) {
     }
 }
 
+// Marks the records as emailed before their announcement is sent; refused
+// (409) if any of them already is. Resolves to {ok, status, json}.
+async function markEmailed(ids) {
+    try {
+        var response = await fetch('/markemailed', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'CSRF-Token': csrfToken
+            },
+            body: JSON.stringify({ ids: ids })
+        });
+        var json = {};
+        try { json = await response.json(); } catch (e) { }
+        return { ok: response.ok, status: response.status, json: json };
+    } catch (error) {
+        return { ok: false, status: 0, json: { message: error.message } };
+    }
+}
+
 if (typeof exports !== 'undefined') {
+    exports.markEmailed = markEmailed;
     exports.cveEmailSubjectPart = cveEmailSubjectPart;
     exports.cveEmailBody = cveEmailBody;
     exports.cveBulkEmail = cveBulkEmail;

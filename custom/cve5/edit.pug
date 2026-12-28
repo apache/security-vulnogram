@@ -80,14 +80,18 @@ block prepend loadEditor
         |         var subject = j.cveMetadata.cveId+": "+cveEmailSubjectPart(j)
         |         mt = cveEmailBody(j, projecturl)
         |         var jmt = "To: "+emailto+"\nReply-To: "+replyto+"\nSubject: "+subject+"\n\n"
-        |         document.getElementById("outemail").innerHTML = "<pre>"+jmt+mt.replace(/</g, '&lt;').replace(/>/g,'&gt;')+"</pre>\n"
+        |         var outemail = document.getElementById("outemail")
+        |         outemail.replaceChildren(document.createElement("pre"))
+        |         outemail.firstChild.textContent = jmt+mt
         |         document.getElementById("emailtext").value = mt
         |         document.getElementById("emailsubject").value = subject
         |         document.getElementById("emailreplyto").value = replyto
         |         document.getElementById("emailto1").value = emailto
         |         emailto = "announce@apache.org, "+projectannounce
         |         jmt = "To: "+emailto+"\nBcc: security@apache.org\nReply-To: "+replyto+"\nSubject: "+subject+"\n\n"
-        |         document.getElementById("asfemail").innerHTML = "<pre>"+jmt+mt.replace(/</g, '&lt;').replace(/>/g,'&gt;')+"</pre>\n"        
+        |         var asfemail = document.getElementById("asfemail")
+        |         asfemail.replaceChildren(document.createElement("pre"))
+        |         asfemail.firstChild.textContent = jmt+mt
         |         document.getElementById("emailto2").value = emailto
         |         if (j.CNA_private.emailed) {
         |             document.getElementById("emailbutton").disabled= true
@@ -109,6 +113,25 @@ block prepend loadEditor
         | }        
 
 
+        | // Marks the record as emailed first, so the emails go out once, then saves and sends.
+        | async function sendTabEmails(form) {
+        |     var button = document.getElementById("emailbutton")
+        |     var note = document.getElementById("emailbuttonnote")
+        |     button.disabled = true
+        |     var j = mainTabGroup.getValue()
+        |     var r = await markEmailed([j.cveMetadata.cveId])
+        |     if (r.status == 409) {
+        |         note.textContent = "These emails were already sent"
+        |         return
+        |     }
+        |     if (!r.ok) {
+        |         note.textContent = "Could not send: " + (r.json.message || r.status)
+        |         button.disabled = false
+        |         return
+        |     }
+        |     j.CNA_private.emailed = "yes"
+        |     save(undefined, function(){form.submit();})
+        | }
         | <!--        input.tab(name='tabs', type='radio', id='advisoryTab', value="7") -->
         | <!--        label.lbl(for='advisoryTab') Advisory -->
         | <!--        .wht.fil.bor.pad -->
@@ -149,7 +172,7 @@ block customtabs
                input(type='hidden',name='emailreplyto',id='emailreplyto')
                input(type='hidden',name='emailto1',id='emailto1')
                input(type='hidden',name='emailto2',id='emailto2')               
-               button.btn.sfe(disabled='true', type='button', value='Email', id='emailbutton', onclick='var j=mainTabGroup.getValue(); j.CNA_private.emailed="yes";save(undefined, function(){form.submit();});') Send these Emails
+               button.btn.sfe(disabled='true', type='button', value='Email', id='emailbutton', onclick='sendTabEmails(this.form)') Send these Emails
                div#emailbuttonnote               
 
 block append customtabs
