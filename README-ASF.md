@@ -80,6 +80,26 @@ The test instance runs in development mode:
 [`pipservice-vulnogram-test.service`](pipservice-vulnogram-test.service)
 sets `NODE_ENV=development`.
 
+## Bulk announcement email
+
+When a project fixes several issues together, it sends one announcement for
+all of them instead of one email per record. Select the records on the list
+and click **Bulk Email…**. The records must belong to one PMC.
+
+The page at `/bulkemail?ids=...` shows the two emails the per-record
+**OSS/ASF Emails** tab would send, combined into one each: one to
+oss-security, one to `announce@apache.org` and the project lists (Bcc
+security@). Each record gets its own section, ordered by ID. Records already
+emailed, not in REVIEW/READY/PUBLIC, or with errors are left out. Records in
+REVIEW are included, with a warning, and are marked READY when the emails go
+out.
+
+**Mark Ready and send email** first marks every record as emailed through
+`POST /markemailed`. That call marks all of them or none: if one of them was
+already emailed it refuses, and nothing is sent. Only then are REVIEW records
+saved as READY and the emails sent. A normal save never clears the mark, so
+an announcement goes out once, from either page.
+
 ## API tokens for tools
 
 Tools authenticate with an `Authorization: Bearer <token>` header.

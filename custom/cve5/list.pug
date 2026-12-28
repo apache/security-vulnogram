@@ -1,3 +1,25 @@
 extends ../../default/cve5/list
 
 block sidebarSections
+
+block prepend messageBar
+    if bulkInput && Object.keys(bulkInput).length !== 0
+        .left
+            button#bulkEmailSelected.btn.vgi-mail(type="button", title="One announcement email for the selected records of one PMC") Bulk Email…
+
+block append scripts
+    script.
+        (function () {
+            var button = document.getElementById('bulkEmailSelected');
+            if (!button) return;
+            button.addEventListener('click', function () {
+                var ids = Array.from(document.querySelectorAll('#vgListTable .rowCheck:checked'))
+                    .map(function (el) { return el.value; }).filter(Boolean);
+                var status = document.getElementById('teamPublishStatus');
+                if (ids.length == 0) {
+                    if (status) { status.innerText = 'Select one or more records for the bulk email.'; status.classList.add('tred'); }
+                    return;
+                }
+                window.location.href = '/bulkemail?ids=' + encodeURIComponent(ids.join(','));
+            });
+        })();
