@@ -1,0 +1,317 @@
+extends ../views/layout
+
+block content
+  //- .btn and .lbl set a display value, which would otherwise override the hidden attribute.
+  style.
+    #bulkPage [hidden] { display: none !important; }
+  .pad#bulkPage
+    h2 Bulk announcement email
+    if message
+      p.tred#bulkMessage= message
+      p
+        a.btn(href='/cve5/') Back to the list
+    else
+      p
+        | One email to oss-security and one to announce@apache.org and the project lists, covering all the records below (PMC
+        b= ' ' + pmc
+        | ). Records already emailed, not in REVIEW/READY/PUBLIC, or with errors are left out.
+      table.vtbl.wht#bulkTable
+        thead.hig
+          tr
+            th ID
+            th Title
+            th State
+            th Status
+        tbody
+      p.lbl#bulkLoading Loading the records and checking them for errors...
+      p.tred#listsDiffer(hidden) The records list different project mailing lists; the email goes to all of them.
+      p.tred#reviewWarning(hidden) Records in REVIEW are waiting for a review by ASF Security. Sending marks them READY without that review.
+      h3 OSS Email
+      .pad.bor.rnd
+        a.icn.right.copy.btn(onclick='copyText(document.getElementById("bulkOss"))') Copy
+        div#bulkOss
+      h3 ASF Email
+      p Note that ASF announcement mailing lists are moderated. It may take some hours/days before your email will be published.
+      .pad.bor.rnd
+        a.icn.right.copy.btn(onclick='copyText(document.getElementById("bulkAsf"))') Copy
+        div#bulkAsf
+      .pad
+        button.btn.sfe#bulkSend(type='button', disabled) Mark Ready and send email
+        button.btn#bulkRetry(type='button', hidden) Retry send
+        div#bulkConfirm.pad.bor.rnd(hidden)
+          p#bulkConfirmText
+          button.btn.sfe#bulkConfirmSend(type='button') Send
+          button.btn#bulkConfirmCancel(type='button') Cancel
+        p#bulkStatus
+
+block append scripts
+  script var csrfToken = "#{csrfToken}";
+  script var bulkData = !{pageData}; var bulkIds = bulkData.ids; var bulkPmc = bulkData.pmc;
+  script !{sharedScript}
+  script.
+    // The layout renders the scripts block before the content block: wait for the page's elements.
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!bulkIds.length) return;
+        var records = {};   // id -> body
+        var status = {};    // id -> {label, include, review}
+        var built = null;
+        var $ = function (id) { return document.getElementById(id); };
+
+        function setText(el, text) {
+            el.replaceChildren(document.createElement('pre'));
+            el.firstChild.textContent = text;
+        }
+        function setStatus(text, isError) {
+            $('bulkStatus').textContent = text;
+            $('bulkStatus').className = isError ? 'tred' : '';
+        }
+        window.copyText = window.copyText || function (el) {
+            navigator.clipboard.writeText(el.textContent);
+        };
+
+        async function loadRecords() {
+            var response = await fetch('/cve5/json/', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'CSRF-Token': csrfToken },
+                body: JSON.stringify({ ids: bulkIds, fields: ['body'] })
+            });
+            if (!response.ok) throw new Error(response.statusText || 'Could not load the records');
+            var docs = await response.json();
+            records = {};
+            for (var doc of docs || []) {
+                var body = doc && doc.body ? doc.body : doc;
+                if (body && body.cveMetadata) records[body.cveMetadata.cveId] = body;
+            }
+        }
+
+        // The same errors the editor's email tab checks, from the editor itself:
+        // the record is opened in a hidden frame and validated there.
+        function validate(id) {
+            return new Promise(function (resolve) {
+                var frame = document.createElement('iframe');
+                frame.hidden = true;
+                frame.src = '/cve5/' + encodeURIComponent(id);
+                var done = false;
+                var finish = function (result) {
+                    if (done) return;
+                    done = true;
+                    clearInterval(poll);
+                    clearTimeout(timer);
+                    frame.remove();
+                    resolve(result);
+                };
+                // The editor reports ready before it has filled in every field, and validating then
+                // counts the empty ones: wait until the count stays the same for two seconds.
+                var last = null, steady = 0;
+                var poll = setInterval(function () {
+                    try {
+                        var w = frame.contentWindow;
+                        if (w && w.docEditor && w.docEditor.ready && w.docEditor.getValue() &&
+                            w.docEditor.getValue().cveMetadata &&
+                            w.docEditor.getValue().cveMetadata.cveId == id) {
+                            var errors = w.docEditor.validate();
+                            if (typeof w.errorFilter === 'function') errors = w.errorFilter(errors);
+                            steady = errors.length === last ? steady + 1 : 0;
+                            last = errors.length;
+                            if (steady >= 8) finish(last);
+                        }
+                    } catch (e) { }
+                }, 250);
+                var timer = setTimeout(function () { finish(null); }, 20000);
+                document.body.appendChild(frame);
+            });
+        }
+
+        async function classify() {
+            for (var id of bulkIds) {
+                var j = records[id];
+                var p = (j && j.CNA_private) || {};
+                if (!j) {
+                    status[id] = { label: 'not loaded', include: false };
+                } else if (p.emailed === 'yes') {
+                    status[id] = { label: 'already emailed', include: false };
+                } else if (!['REVIEW', 'READY', 'PUBLIC'].includes(p.state)) {
+                    status[id] = { label: 'wrong state', include: false };
+                } else {
+                    status[id] = { label: 'checking...', include: false };
+                    render();
+                    var n = await validate(id);
+                    if (n === null) {
+                        status[id] = { label: 'could not validate', include: false };
+                    } else if (n > 0) {
+                        status[id] = { label: 'has errors (' + n + ')', include: false };
+                    } else if (p.state == 'REVIEW') {
+                        status[id] = { label: 'REVIEW: will be marked READY', include: true, review: true };
+                    } else {
+                        status[id] = { label: 'ok', include: true };
+                    }
+                }
+                render();
+            }
+        }
+
+        function included() {
+            return bulkIds.filter(function (id) { return status[id] && status[id].include; });
+        }
+
+        function render() {
+            var tbody = $('bulkTable').tBodies[0];
+            tbody.replaceChildren();
+            for (var id of bulkIds) {
+                var j = records[id];
+                var tr = document.createElement('tr');
+                tr.id = 'bulkRow-' + id;
+                var cells = [id, j && j.containers && j.containers.cna ? (j.containers.cna.title || '') : '',
+                    j && j.CNA_private ? j.CNA_private.state : '', status[id] ? status[id].label : ''];
+                cells.forEach(function (text, i) {
+                    var td = document.createElement('td');
+                    if (i == 0) {
+                        var a = document.createElement('a');
+                        a.href = '/cve5/' + encodeURIComponent(id);
+                        a.textContent = text;
+                        td.appendChild(a);
+                    } else {
+                        td.textContent = text;
+                    }
+                    if (i == 3 && status[id] && !status[id].include && status[id].label != 'checking...') td.className = 'tred';
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            }
+        }
+
+        async function buildEmails() {
+            var ids = included();
+            var bodies = ids.map(function (id) { return records[id]; });
+            var listsFallback = null;
+            var userslists = [];
+            for (var j of bodies) {
+                var l = j.CNA_private.userslist;
+                if (!l) {
+                    if (listsFallback === null) listsFallback = await loadEmailLists(bulkPmc);
+                    l = listsFallback;
+                }
+                userslists.push(l || '');
+            }
+            var projecturl = '';
+            for (var j of bodies) {
+                if (j.CNA_private.projecturl) { projecturl = j.CNA_private.projecturl; break; }
+            }
+            if (!projecturl && bodies.length) projecturl = await loadProjectUrl(bulkPmc);
+            built = bodies.length ? cveBulkEmail(bodies, { projecturl: projecturl, userslists: userslists }) : null;
+            $('reviewWarning').hidden = !ids.some(function (id) { return status[id].review; });
+            if (!built) {
+                setText($('bulkOss'), '(no records to send)');
+                setText($('bulkAsf'), '(no records to send)');
+                $('bulkSend').disabled = true;
+                $('listsDiffer').hidden = true;
+                return;
+            }
+            $('listsDiffer').hidden = !built.listsDiffer;
+            setText($('bulkOss'), 'To: ' + built.oss.to + '\nReply-To: ' + built.oss.replyTo +
+                '\nSubject: ' + built.subject + '\n\n' + built.text);
+            setText($('bulkAsf'), 'To: ' + built.asf.to + '\nBcc: ' + built.asf.bcc + '\nReply-To: ' + built.asf.replyTo +
+                '\nSubject: ' + built.subject + '\n\n' + built.text);
+            $('bulkSend').disabled = false;
+        }
+
+        async function saveRecord(j) {
+            var response = await fetch('/cve5/' + encodeURIComponent(j.cveMetadata.cveId), {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'CSRF-Token': csrfToken },
+                redirect: 'error',
+                body: JSON.stringify(j)
+            });
+            var res = response.ok ? await response.json() : { type: 'err', msg: response.statusText };
+            if (res.type != 'saved') throw new Error(res.msg || 'not saved');
+        }
+
+        var batch = null; // the records marked in this run, once /markemailed accepted them
+
+        async function finishBatch() {
+            $('bulkRetry').hidden = true;
+            var r = await cveBulkFinish(batch, {
+                records: records, status: status, progress: setStatus, saveRecord: saveRecord,
+                sendEmails: function () { return sendBulkEmails(built); }
+            });
+            render();
+            if (!r.ok) {
+                setStatus(r.message, true);
+                $('bulkRetry').hidden = false;
+                return;
+            }
+            for (var id of batch) { status[id].label = 'sent'; }
+            render();
+            setStatus('Sent the emails for ' + batch.join(', ') + '.');
+        }
+
+        $('bulkSend').addEventListener('click', function () {
+            var ids = included();
+            var reviews = ids.filter(function (id) { return status[id].review; });
+            $('bulkConfirmText').textContent = 'Send one announcement for ' + ids.join(', ') + '?' +
+                (reviews.length ? ' ' + reviews.join(', ') + ' will be marked READY without the ASF Security review.' : '');
+            $('bulkConfirm').hidden = false;
+            $('bulkSend').disabled = true;
+        });
+        $('bulkConfirmCancel').addEventListener('click', function () {
+            $('bulkConfirm').hidden = true;
+            $('bulkSend').disabled = false;
+        });
+        $('bulkConfirmSend').addEventListener('click', async function () {
+            $('bulkConfirm').hidden = true;
+            var ids = included();
+            // Send only what the preview showed: if a record changed since, show the new emails instead.
+            var shown = {};
+            for (var id of ids) shown[id] = JSON.stringify(records[id]);
+            try {
+                await loadRecords();
+            } catch (e) {
+                setStatus('Could not check the records again: ' + e.message + '. Nothing was sent.', true);
+                $('bulkSend').disabled = false;
+                return;
+            }
+            var changed = ids.filter(function (id) { return JSON.stringify(records[id]) !== shown[id]; });
+            if (changed.length) {
+                setStatus(changed.join(', ') + ' changed since the preview. Nothing was sent; check the emails again.', true);
+                await start();
+                return;
+            }
+            setStatus('Marking the records as emailed...');
+            var r = await markEmailed(ids);
+            if (!r.ok) {
+                var why = r.json.results ? r.json.results.map(function (x) { return x.id + ': ' + x.reason; }).join(', ')
+                    : (r.json.message || ('HTTP ' + r.status));
+                setStatus('Nothing was sent. ' + why, true);
+                await start();
+                return;
+            }
+            // From here on the records are marked: every failure offers Retry send.
+            batch = ids;
+            try {
+                // The stored records now carry the mark; save from those.
+                await loadRecords();
+            } catch (e) {
+                setStatus('Could not reload the records: ' + e.message + '. No email was sent. The records are already ' +
+                    'marked as emailed: use Retry send, or copy the emails above and send them yourself.', true);
+                $('bulkRetry').hidden = false;
+                return;
+            }
+            await finishBatch();
+        });
+        $('bulkRetry').addEventListener('click', finishBatch);
+
+        async function start() {
+            try {
+                await loadRecords();
+                await classify();
+                $('bulkLoading').hidden = true;
+                await buildEmails();
+            } catch (e) {
+                $('bulkLoading').textContent = 'Could not load the records: ' + e.message;
+                $('bulkLoading').className = 'tred';
+            }
+        }
+        start();
+    });

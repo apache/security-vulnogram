@@ -287,6 +287,10 @@ var self = module.exports = {
         app.use('/publishcve', ensureAuthenticated, publishcve.protected);        
         let semail = require('../customRoutes/sendemails');
         app.use('/sendemails', ensureAuthenticated, semail.protected);
+        let markemailed = require('../customRoutes/markemailed');
+        app.use('/markemailed', ensureAuthenticated, markemailed.protected);
+        let bulkemail = require('../customRoutes/bulkemail');
+        app.use('/bulkemail', ensureAuthenticated, bulkemail.protected);
         app.get('/users/token', ensureAuthenticated, token);
         app.get('/users/token/authorize', ensureAuthenticated, tokenauthorize.authorizeForm);
         app.post('/users/token/authorize', ensureAuthenticated, tokenauthorize.authorizeDecision);
@@ -340,6 +344,15 @@ var self = module.exports = {
         const before = oldBody && oldBody.CNA_private && oldBody.CNA_private.owner;
         const after = newBody && newBody.CNA_private && newBody.CNA_private.owner;
         return Boolean(String(before || '').trim()) && !String(after || '').trim();
+    },
+
+    // The emailed mark is set only by /markemailed: a save from a page
+    // opened before the emails went out must not clear it.
+    keepEmailed: function (oldBody, newBody) {
+        if (oldBody && oldBody.CNA_private && oldBody.CNA_private.emailed === 'yes' && newBody) {
+            newBody.CNA_private = newBody.CNA_private || {};
+            newBody.CNA_private.emailed = 'yes';
+        }
     },
 
     // When a CVE record is changed this hook is called
