@@ -437,6 +437,8 @@ async function markEmailed(ids) {
                 'Content-Type': 'application/json',
                 'CSRF-Token': csrfToken
             },
+            // An expired session redirects to the login page: that is a failure, not a 200.
+            redirect: 'error',
             body: JSON.stringify({ ids: ids })
         });
         var json = {};
@@ -447,7 +449,88 @@ async function markEmailed(ids) {
     }
 }
 
+// Sends a batch's announcement (built by cveBulkEmail) through /sendemails;
+// throws when it is not accepted.
+async function sendBulkEmails(built) {
+    var form = new URLSearchParams();
+    form.set('emailtext', built.text);
+    form.set('emailsubject', built.subject);
+    form.set('emailreplyto', built.asf.replyTo);
+    form.set('emailto1', built.oss.to);
+    form.set('emailto2', built.asf.to);
+    var response = await fetch('/sendemails', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'CSRF-Token': csrfToken },
+        redirect: 'error',
+        body: form
+    });
+    if (!response.ok) throw new Error(response.statusText || ('HTTP ' + response.status));
+}
+
+// The rest of a bulk send once /markemailed has accepted the batch: moves the
+// REVIEW records to READY, then sends. Safe to run again (Retry send): a record
+// already saved is not saved twice, and nothing is sent until every save worked.
+// deps: {records: id -> stored body, status: id -> {review, saved}, saveRecord(body),
+// sendEmails(), progress(text)}. Resolves to {ok} or {ok:false, stage, message}.
+async function cveBulkFinish(batch, deps) {
+    var marked = ' The records are already marked as emailed: use Retry send, or copy the emails above and send them yourself.';
+    for (var id of batch) {
+        var j = deps.records[id];
+        var st = deps.status[id] || {};
+        if (!j) {
+            return { ok: false, stage: 'save', message: id + ' could not be loaded. No email was sent.' + marked };
+        }
+        // Only a record still in REVIEW is moved; one changed meanwhile keeps its state.
+        if (st.review && !st.saved && j.CNA_private.state == 'REVIEW') {
+            deps.progress('Marking ' + id + ' READY...');
+            var copy = JSON.parse(JSON.stringify(j));
+            copy.CNA_private.state = 'READY';
+            try {
+                await deps.saveRecord(copy);
+            } catch (e) {
+                return { ok: false, stage: 'save', message: 'Saving ' + id + ' failed: ' + e.message + '. No email was sent.' + marked };
+            }
+            st.saved = true;
+            st.label = 'marked READY';
+        }
+    }
+    try {
+        deps.progress('Sending the emails...');
+        await deps.sendEmails();
+    } catch (e) {
+        return {
+            ok: false, stage: 'send',
+            message: 'Sending failed: ' + e.message + '. The records are already marked as emailed. ' +
+                'The oss-security email may already have gone out: check the list before you use Retry send, ' +
+                'or send what is missing yourself from the copies above.'
+        };
+    }
+    return { ok: true };
+}
+
+// The per-record "Send these Emails" button: marks the record, saves it (best
+// effort: the mark is already stored), then submits the email form.
+// deps: {markEmailed(ids), saveRecord(body), submit()}. Resolves to {note, enable}.
+async function cveTabSend(j, deps) {
+    var r = await deps.markEmailed([j.cveMetadata.cveId]);
+    if (r.status == 409) return { note: 'These emails were already sent', enable: false };
+    if (!r.ok) return { note: 'Could not send: ' + (r.json.message || r.status), enable: true };
+    j.CNA_private.emailed = 'yes';
+    var note = '';
+    try {
+        await deps.saveRecord(j);
+    } catch (e) {
+        note = 'Marked as emailed and sending, but your other changes were not saved: ' + e.message;
+    }
+    deps.submit();
+    return { note: note, enable: false };
+}
+
 if (typeof exports !== 'undefined') {
+    exports.sendBulkEmails = sendBulkEmails;
+    exports.cveBulkFinish = cveBulkFinish;
+    exports.cveTabSend = cveTabSend;
     exports.markEmailed = markEmailed;
     exports.cveEmailSubjectPart = cveEmailSubjectPart;
     exports.cveEmailBody = cveEmailBody;

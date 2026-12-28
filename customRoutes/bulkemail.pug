@@ -228,51 +228,17 @@ block append scripts
             if (res.type != 'saved') throw new Error(res.msg || 'not saved');
         }
 
-        async function sendEmails() {
-            var form = new URLSearchParams();
-            form.set('emailtext', built.text);
-            form.set('emailsubject', built.subject);
-            form.set('emailreplyto', built.asf.replyTo);
-            form.set('emailto1', built.oss.to);
-            form.set('emailto2', built.asf.to);
-            var response = await fetch('/sendemails', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'CSRF-Token': csrfToken },
-                body: form
-            });
-            if (!response.ok) throw new Error(response.statusText || ('HTTP ' + response.status));
-        }
-
         var batch = null; // the records marked in this run, once /markemailed accepted them
 
         async function finishBatch() {
             $('bulkRetry').hidden = true;
-            try {
-                for (var id of batch) {
-                    var j = records[id];
-                    // Only a record still in REVIEW is moved; one changed meanwhile keeps its state.
-                    if (status[id].review && !status[id].saved && j.CNA_private.state == 'REVIEW') {
-                        setStatus('Marking ' + id + ' READY...');
-                        j.CNA_private.state = 'READY';
-                        await saveRecord(j);
-                        status[id].saved = true;
-                        status[id].label = 'marked READY';
-                        render();
-                    }
-                }
-            } catch (e) {
-                setStatus('Saving failed: ' + e.message + '. No email was sent. The records are already marked as emailed: ' +
-                    'use Retry send, or copy the emails above and send them yourself.', true);
-                $('bulkRetry').hidden = false;
-                return;
-            }
-            try {
-                setStatus('Sending the emails...');
-                await sendEmails();
-            } catch (e) {
-                setStatus('Sending failed: ' + e.message + '. The records are already marked as emailed: ' +
-                    'use Retry send, or copy the emails above and send them yourself.', true);
+            var r = await cveBulkFinish(batch, {
+                records: records, status: status, progress: setStatus, saveRecord: saveRecord,
+                sendEmails: function () { return sendBulkEmails(built); }
+            });
+            render();
+            if (!r.ok) {
+                setStatus(r.message, true);
                 $('bulkRetry').hidden = false;
                 return;
             }
@@ -299,7 +265,13 @@ block append scripts
             // Send only what the preview showed: if a record changed since, show the new emails instead.
             var shown = {};
             for (var id of ids) shown[id] = JSON.stringify(records[id]);
-            await loadRecords();
+            try {
+                await loadRecords();
+            } catch (e) {
+                setStatus('Could not check the records again: ' + e.message + '. Nothing was sent.', true);
+                $('bulkSend').disabled = false;
+                return;
+            }
             var changed = ids.filter(function (id) { return JSON.stringify(records[id]) !== shown[id]; });
             if (changed.length) {
                 setStatus(changed.join(', ') + ' changed since the preview. Nothing was sent; check the emails again.', true);
@@ -315,12 +287,17 @@ block append scripts
                 await start();
                 return;
             }
-            // The stored records now carry the mark; save from those.
-            await loadRecords();
-            for (var id of ids) {
-                if (!records[id]) { setStatus(id + ' could not be reloaded after marking it; nothing was sent.', true); return; }
-            }
+            // From here on the records are marked: every failure offers Retry send.
             batch = ids;
+            try {
+                // The stored records now carry the mark; save from those.
+                await loadRecords();
+            } catch (e) {
+                setStatus('Could not reload the records: ' + e.message + '. No email was sent. The records are already ' +
+                    'marked as emailed: use Retry send, or copy the emails above and send them yourself.', true);
+                $('bulkRetry').hidden = false;
+                return;
+            }
             await finishBatch();
         });
         $('bulkRetry').addEventListener('click', finishBatch);

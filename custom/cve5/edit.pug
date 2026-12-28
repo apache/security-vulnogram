@@ -118,19 +118,25 @@ block prepend loadEditor
         |     var button = document.getElementById("emailbutton")
         |     var note = document.getElementById("emailbuttonnote")
         |     button.disabled = true
-        |     var j = mainTabGroup.getValue()
-        |     var r = await markEmailed([j.cveMetadata.cveId])
-        |     if (r.status == 409) {
-        |         note.textContent = "These emails were already sent"
-        |         return
-        |     }
-        |     if (!r.ok) {
-        |         note.textContent = "Could not send: " + (r.json.message || r.status)
-        |         button.disabled = false
-        |         return
-        |     }
-        |     j.CNA_private.emailed = "yes"
-        |     save(undefined, function(){form.submit();})
+        |     var r = await cveTabSend(mainTabGroup.getValue(), {
+        |         markEmailed: markEmailed,
+        |         saveRecord: saveForEmail,
+        |         submit: function () { form.submit() }
+        |     })
+        |     note.textContent = r.note
+        |     button.disabled = !r.enable
+        | }
+        | // Saves the record as it is in the editor; throws when it is not saved.
+        | async function saveForEmail(j) {
+        |     var response = await fetch(postUrl ? postUrl : '', {
+        |         method: 'POST',
+        |         credentials: 'include',
+        |         headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'CSRF-Token': csrfToken },
+        |         redirect: 'error',
+        |         body: JSON.stringify(j)
+        |     })
+        |     var res = response.ok ? await response.json() : { type: 'err', msg: response.statusText }
+        |     if (res.type != 'saved') throw new Error(res.msg || 'not saved')
         | }
         | <!--        input.tab(name='tabs', type='radio', id='advisoryTab', value="7") -->
         | <!--        label.lbl(for='advisoryTab') Advisory -->
