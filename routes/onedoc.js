@@ -304,6 +304,7 @@ module.exports = function (Document, opts) {
                 });
                 return;
             }
+            asf.keepEmailed(oldDocACL && oldDocACL.body, req.body);
             asf.asfhookupsertdoc(req,dorefresh);
             // END ASF
             var d = new Date();
