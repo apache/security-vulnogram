@@ -2,7 +2,7 @@
 // records of one PMC that the user belongs to.
 const assert = require('node:assert').strict
 const conf = require('../config/conf')
-const { checkSelection } = require('../customRoutes/bulkemail.js')
+const { checkSelection, scriptJSON } = require('../customRoutes/bulkemail.js')
 
 const docs = {
     'CVE-2000-0001': 'airflow',
@@ -43,6 +43,11 @@ async function main () {
     for (const bad of [[], [''], ['foo'], ['CVE-2000-0001', '<script>']]) {
         assert.equal((await checkSelection(Document, bad, airflow)).ok, false, JSON.stringify(bad))
     }
+    // Values written into an inline script cannot close it.
+    const evil = scriptJSON({ pmc: '</script><script>alert(1)</script>', s: '\u2028\u2029&' })
+    assert(!evil.includes('<'), evil)
+    assert(!evil.includes('\u2028') && !evil.includes('\u2029'), evil)
+    assert.deepEqual(JSON.parse(evil), { pmc: '</script><script>alert(1)</script>', s: '\u2028\u2029&' })
     console.log('bulkemail: all tests passed')
 }
 

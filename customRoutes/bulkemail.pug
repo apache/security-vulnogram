@@ -43,7 +43,7 @@ block content
 
 block append scripts
   script var csrfToken = "#{csrfToken}";
-  script var bulkIds = !{JSON.stringify(ids)}; var bulkPmc = !{JSON.stringify(pmc)};
+  script var bulkData = !{pageData}; var bulkIds = bulkData.ids; var bulkPmc = bulkData.pmc;
   script !{sharedScript}
   script.
     (function () {
@@ -241,9 +241,10 @@ block append scripts
             $('bulkRetry').hidden = true;
             try {
                 for (var id of batch) {
-                    if (status[id].review && !status[id].saved) {
+                    var j = records[id];
+                    // Only a record still in REVIEW is moved; one changed meanwhile keeps its state.
+                    if (status[id].review && !status[id].saved && j.CNA_private.state == 'REVIEW') {
                         setStatus('Marking ' + id + ' READY...');
-                        var j = records[id];
                         j.CNA_private.state = 'READY';
                         await saveRecord(j);
                         status[id].saved = true;
@@ -286,6 +287,16 @@ block append scripts
         $('bulkConfirmSend').addEventListener('click', async function () {
             $('bulkConfirm').hidden = true;
             var ids = included();
+            // Send only what the preview showed: if a record changed since, show the new emails instead.
+            var shown = {};
+            for (var id of ids) shown[id] = JSON.stringify(records[id]);
+            await loadRecords();
+            var changed = ids.filter(function (id) { return JSON.stringify(records[id]) !== shown[id]; });
+            if (changed.length) {
+                setStatus(changed.join(', ') + ' changed since the preview. Nothing was sent; check the emails again.', true);
+                await start();
+                return;
+            }
             setStatus('Marking the records as emailed...');
             var r = await markEmailed(ids);
             if (!r.ok) {
@@ -297,6 +308,9 @@ block append scripts
             }
             // The stored records now carry the mark; save from those.
             await loadRecords();
+            for (var id of ids) {
+                if (!records[id]) { setStatus(id + ' could not be reloaded after marking it; nothing was sent.', true); return; }
+            }
             batch = ids;
             await finishBatch();
         });

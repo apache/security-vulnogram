@@ -47,14 +47,20 @@ async function checkSelection(Document, ids, user) {
     return { ok: true, pmc: pmcs[0], ids: wanted };
 }
 
+// JSON that is safe to write into an inline <script>.
+function scriptJSON(value) {
+    return JSON.stringify(value).replace(/</g, '\\u003c')
+        .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+}
+
 protected.get('/', csrfProtection, async function (req, res) {
     var ids = String(req.query.ids || '').split(',').map(function (s) { return s.trim(); });
     var r = await checkSelection(res.locals.docs.cve5.Document, ids, req.user);
     res.render('../customRoutes/bulkemail', {
         title: 'Bulk announcement email',
         message: r.ok ? '' : r.message,
-        ids: r.ok ? r.ids : [],
         pmc: r.ok ? r.pmc : '',
+        pageData: scriptJSON({ ids: r.ok ? r.ids : [], pmc: r.ok ? r.pmc : '' }),
         sharedScript: sharedScript,
         csrfToken: req.csrfToken()
     });
@@ -62,5 +68,6 @@ protected.get('/', csrfProtection, async function (req, res) {
 
 module.exports = {
     protected: protected,
-    checkSelection: checkSelection
+    checkSelection: checkSelection,
+    scriptJSON: scriptJSON
 };
