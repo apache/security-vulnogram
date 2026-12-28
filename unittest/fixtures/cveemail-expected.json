@@ -1,0 +1,10 @@
+[
+  {
+    "subject": "CVE-2000-0002: Apache Foo: HTTP/2 denial of service ",
+    "text": "Severity: important \n    CVSS 3.1: 7.5 (high) CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H\n\nAffected versions:\n\n- Apache Foo (org.apache.foo:foo-core) 1.0.0 before 1.2.3\n- Apache Foo (org.apache.foo:foo-core) 2.0.0 through 2.0.4\n\nDescription:\n\nA crafted HTTP/2 request makes Apache Foo use too much memory.\n\nThis issue is being tracked as FOO-123 \n\nRequired Configurations:\n\nHTTP/2 must be enabled.\n\nSolution:\n\nUpgrade to 1.2.3 or 2.0.5.\n\nWork Arounds:\n\nDisable HTTP/2.\n\nCredit:\n\nJane Doe (finder)\n\nReferences:\n\nhttps://lists.apache.org/thread/abc\nhttps://foo.apache.org/\nhttps://www.cve.org/CVERecord?id=CVE-2000-0002\nhttps://issues.apache.org/jira/browse/FOO-123\n\nTimeline:\n\n2000-01-02: reported\n\n"
+  },
+  {
+    "subject": "CVE-2000-0001: Apache Foo: path traversal in uploads ",
+    "text": "Affected versions:\n\n- Apache Foo: all versions\n\nDescription:\n\nPath traversal.\n\nReferences:\n\nhttps://foo.apache.org/\nhttps://www.cve.org/CVERecord?id=CVE-2000-0001\n\n"
+  }
+]
