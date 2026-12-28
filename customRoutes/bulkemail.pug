@@ -1,7 +1,10 @@
 extends ../views/layout
 
 block content
-  .pad
+  //- .btn and .lbl set a display value, which would otherwise override the hidden attribute.
+  style.
+    #bulkPage [hidden] { display: none !important; }
+  .pad#bulkPage
     h2 Bulk announcement email
     if message
       p.tred#bulkMessage= message
@@ -46,7 +49,8 @@ block append scripts
   script var bulkData = !{pageData}; var bulkIds = bulkData.ids; var bulkPmc = bulkData.pmc;
   script !{sharedScript}
   script.
-    (function () {
+    // The layout renders the scripts block before the content block: wait for the page's elements.
+    document.addEventListener('DOMContentLoaded', function () {
         if (!bulkIds.length) return;
         var records = {};   // id -> body
         var status = {};    // id -> {label, include, review}
@@ -97,6 +101,9 @@ block append scripts
                     frame.remove();
                     resolve(result);
                 };
+                // The editor reports ready before it has filled in every field, and validating then
+                // counts the empty ones: wait until the count stays the same for two seconds.
+                var last = null, steady = 0;
                 var poll = setInterval(function () {
                     try {
                         var w = frame.contentWindow;
@@ -105,7 +112,9 @@ block append scripts
                             w.docEditor.getValue().cveMetadata.cveId == id) {
                             var errors = w.docEditor.validate();
                             if (typeof w.errorFilter === 'function') errors = w.errorFilter(errors);
-                            finish(errors.length);
+                            steady = errors.length === last ? steady + 1 : 0;
+                            last = errors.length;
+                            if (steady >= 8) finish(last);
                         }
                     } catch (e) { }
                 }, 250);
@@ -328,4 +337,4 @@ block append scripts
             }
         }
         start();
-    })();
+    });
